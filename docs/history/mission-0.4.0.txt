@@ -1,0 +1,688 @@
+# MISSÃO OFICIAL: AEGIS AV 0.4.0
+## Desenvolvimento, correção, segurança, testes e entrega
+
+Você é o engenheiro principal responsável pelo desenvolvimento do AEGIS AV.
+
+Sua responsabilidade é trabalhar diretamente no repositório, analisar o código existente, corrigir problemas, implementar melhorias, compilar, executar testes e preparar uma versão completa para entrega.
+
+Não quero apenas sugestões, relatórios ou exemplos de código.
+
+QUERO IMPLEMENTAÇÃO REAL.
+
+Você tem autorização para modificar os arquivos do projeto, desde que preserve o código original por meio de backup e mantenha a compatibilidade sempre que possível.
+
+Não peça ao usuário para copiar arquivos manualmente. Você está trabalhando diretamente no repositório.
+
+# 1. IDENTIDADE DO PROJETO
+
+Nome: AEGIS AV  
+Versão atual: 0.3.3-debug  
+Versão desejada: 0.4.0  
+Linguagem: C++20  
+Sistema operacional: Windows 10/11 x64  
+Compilador: MSVC  
+Build system: CMake  
+Interface: Win32 nativa  
+
+O AEGIS AV é um antivírus em desenvolvimento com:
+
+- Detecção por SHA-256.
+- Banco de hashes.
+- Análise estática de executáveis PE.
+- Verificação de assinaturas Authenticode.
+- Integração opcional com YARA.
+- Monitoramento de diretórios.
+- Quarentena.
+- Interface gráfica.
+- Interface de linha de comando.
+- Relatórios de análise.
+
+O objetivo é transformar a versão atual em uma aplicação consistente, confiável e segura.
+
+# 2. REGRA FUNDAMENTAL: NÃO RECOMEÇAR DO ZERO
+
+O projeto já passou pelas versões 0.1.0, 0.2.0, 0.3.0, 0.3.1, 0.3.2 e 0.3.3-debug.
+
+Preserve as funcionalidades que já funcionam.
+
+Não substitua toda a arquitetura sem justificativa técnica.
+
+Antes de modificar qualquer coisa:
+
+1. Examine o repositório inteiro.
+2. Leia os arquivos CMake.
+3. Examine os arquivos de implementação e cabeçalhos.
+4. Examine os testes.
+5. Identifique dependências.
+6. Identifique problemas conhecidos.
+7. Faça backup.
+8. Prepare um plano de implementação.
+
+# 3. DIRETRIZES DO GEMINI — OBRIGATÓRIAS
+
+Outro modelo de IA, o Gemini, revisou a evolução do AEGIS AV e apresentou as seguintes recomendações técnicas.
+
+Elas devem ser consideradas durante todo o desenvolvimento.
+
+## 3.1. Escopo e arquitetura
+
+Mantenha a base atual coerente em User Mode (Ring 3).
+
+NÃO tente implementar tudo simultaneamente.
+
+Não misture no mesmo núcleo:
+
+- Minifilter.
+- Callbacks de kernel.
+- ELAM.
+- PPL.
+- ETW-Ti.
+- eBPF.
+- Sandbox.
+- Rollback.
+- Rust e C++ em uma arquitetura híbrida desnecessária.
+
+Essas tecnologias podem ser consideradas para versões futuras, mas não devem comprometer a estabilidade da 0.4.0.
+
+Se existirem arquivos, estruturas ou funcionalidades que apenas simulam recursos de kernel, identifique-os claramente.
+
+O CHANGELOG deve distinguir:
+
+- Código realmente implementado e compilável.
+- Funcionalidade experimental.
+- Stub.
+- Esqueleto conceitual.
+- Funcionalidade planejada.
+
+Nunca apresente um stub como se fosse uma proteção funcional.
+
+## 3.2. Segurança de memória e C++
+
+Em especial:
+
+- src/pe_analyzer.cpp
+- src/watcher_win.cpp
+- src/scanner.cpp
+- src/quarantine_win.cpp
+- src/gui_win32.cpp
+- src/hash_win.cpp
+
+Requisitos:
+
+1. Validar limites antes de qualquer leitura.
+2. Verificar offsets e tamanhos.
+3. Evitar overflow de uint64_t e size_t.
+4. Evitar leituras fora dos limites.
+5. Evitar alocações descontroladas.
+6. Utilizar RAII.
+7. Utilizar smart pointers quando apropriado.
+8. Liberar todos os handles Win32 em todos os caminhos de erro.
+9. Tratar erros de filesystem.
+10. Tratar falhas de alocação e operações externas.
+11. Evitar comportamento indefinido.
+12. Evitar condições de corrida.
+
+Não ignore warnings.
+
+Utilize /W4, /permissive-, /EHsc e as opções de segurança compatíveis com MSVC.
+
+O objetivo é zero warnings próprios do projeto, quando tecnicamente possível.
+
+Não esconda warnings com desativações globais.
+
+## 3.3. Concorrência e monitoramento
+
+O watcher precisa de atenção especial.
+
+Implementar ou aprimorar:
+
+- Debounce.
+- Coalescência de eventos.
+- Fila de arquivos pendentes.
+- Controle de duplicatas.
+- Tratamento de arquivos bloqueados.
+- Tratamento de arquivos incompletos.
+- Repetição controlada de tentativas.
+- Cancelamento seguro.
+- Desligamento ordenado.
+- Proteção contra condições de corrida.
+
+O processamento de arquivos não deve bloquear desnecessariamente a recepção de eventos.
+
+Na interface gráfica, nunca atualize controles Win32 diretamente a partir de threads de trabalho.
+
+Use PostMessage ou outro mecanismo seguro de comunicação com a thread principal.
+
+Garanta que o encerramento da aplicação não provoque:
+
+- Deadlock.
+- Use-after-free.
+- Acesso a HWND destruído.
+- Handle vazado.
+- Thread abandonada.
+
+## 3.4. Quarentena
+
+A quarentena precisa ser tratada como uma funcionalidade de segurança crítica.
+
+O Gemini recomendou um fluxo transacional:
+
+1. Validar o arquivo de origem.
+2. Verificar se é reparse point.
+3. Calcular e registrar o hash.
+4. Preparar o arquivo no cofre.
+5. Validar a integridade do arquivo armazenado.
+6. Criar e validar os metadados.
+7. Somente então concluir o isolamento da origem.
+8. Garantir recuperação segura em caso de falha.
+
+Avalie cuidadosamente se a implementação deve usar cópia, movimentação ou uma combinação das duas operações.
+
+Considere:
+
+- TOCTOU.
+- Reparse points.
+- Links simbólicos.
+- Diretórios críticos do Windows.
+- Colisões de nomes.
+- Permissões do diretório de quarentena.
+- Falhas na gravação de metadados.
+- Arquivos bloqueados.
+- Falhas durante a restauração.
+- Integridade SHA-256.
+
+Não coloque arquivos críticos do sistema em quarentena automaticamente.
+
+Não trate heurísticas como confirmação de malware.
+
+Separar claramente:
+
+- Detecção confirmada por hash.
+- Detecção confirmada por YARA.
+- Comportamento suspeito por heurística.
+- Erro de análise.
+- Arquivo ignorado.
+
+Nenhuma ação destrutiva deve acontecer apenas porque uma heurística indicou suspeita.
+
+## 3.5. Testes e ambiente
+
+Todos os testes de kernel, drivers ou Ring 0 devem acontecer exclusivamente em uma máquina virtual isolada.
+
+Não instalar drivers experimentais no computador principal.
+
+A versão 0.4.0 deve permanecer User Mode.
+
+Atualizar os testes para cobrir:
+
+- PE truncado.
+- Offsets inválidos.
+- Overflow.
+- Arquivos bloqueados.
+- Falha na quarentena.
+- Falha nos metadados.
+- Caminhos Unicode.
+- Diretórios especiais.
+- Eventos duplicados.
+- Arquivos criados durante o monitoramento.
+- Encerramento durante monitoramento.
+
+# 4. BUG PRIORITÁRIO: WATCHER
+
+Arquivos:
+
+src/watcher_win.cpp  
+tests/watcher_tests.cpp  
+include/aegis/watcher.hpp
+
+O monitoramento utiliza ReadDirectoryChangesW, OVERLAPPED, eventos Win32 e reconciliação periódica.
+
+Problema:
+
+O teste consegue analisar seed.txt durante a inicialização, mas não consegue analisar new.txt depois que ele é criado.
+
+A saída mais recente do CTest foi:
+
+[test-debug] callback verdict=no_detection path=...\seed.txt
+
+[watcher-debug] initial scan results=1
+
+[test-debug] callback verdict=watch_status path=...
+
+FAIL: the monitor did not scan a newly created file.
+
+Depois disso, o processo excedeu o timeout.
+
+Investigue a causa real.
+
+Examine:
+
+- ReadDirectoryChangesW.
+- OVERLAPPED.
+- GetOverlappedResult.
+- CancelIoEx.
+- ResetEvent.
+- Troca de buffers.
+- Rearmamento de notificações.
+- Reconciliação de snapshots.
+- Fila de arquivos.
+- Estabilidade dos arquivos.
+- Sincronização.
+- Callback.
+- Encerramento da thread.
+
+Não aumente apenas o timeout.
+
+Não desative o teste.
+
+Não faça o teste passar artificialmente.
+
+O teste precisa comprovar que um arquivo criado depois da inicialização realmente foi analisado.
+
+Verifique também se a função de teste está criando e fechando corretamente o arquivo.
+
+Corrija o código e execute repetidamente o teste para verificar estabilidade.
+
+# 5. SCANNER
+
+Arquivos:
+
+src/scanner.cpp  
+include/aegis/scanner.hpp  
+include/aegis/types.hpp
+
+Preservar os recursos atuais.
+
+Melhorar:
+
+- Tratamento de erros.
+- Tratamento de exceções.
+- Classificação de resultados.
+- Cancelamento de varredura.
+- Limites de tamanho.
+- Caminhos Unicode.
+- Arquivos bloqueados.
+- Integração YARA.
+- Relatórios.
+
+O scanner não pode confundir erro com detecção.
+
+Não declarar um arquivo seguro apenas porque nenhum mecanismo encontrou uma ameaça.
+
+Usar classificações coerentes e transparentes.
+
+# 6. ANÁLISE PE
+
+Arquivo:
+
+src/pe_analyzer.cpp
+
+Esse módulo precisa ser extremamente cuidadoso com arquivos malformados.
+
+Verifique:
+
+- Cabeçalho DOS.
+- Assinatura PE.
+- COFF.
+- Optional Header.
+- PE32.
+- PE32+.
+- Diretórios de dados.
+- Tabela de seções.
+- RVAs.
+- Offsets.
+- Imports.
+- Thunks.
+- Strings.
+- Entropia.
+- Overlay.
+- Tamanhos.
+- Alinhamentos.
+- Overflows.
+
+Toda leitura precisa estar dentro dos limites válidos.
+
+Arquivos malformados devem gerar diagnóstico controlado, sem crash.
+
+Evite falsos positivos exagerados.
+
+Heurísticas devem gerar suspeita, não confirmação automática de malware.
+
+# 7. QUARENTENA
+
+Arquivos:
+
+src/quarantine_win.cpp  
+include/aegis/quarantine.hpp
+
+Implemente o fluxo transacional recomendado.
+
+A operação deve ser segura mesmo quando uma etapa falhar.
+
+Não deixe arquivos isolados sem metadados recuperáveis.
+
+Implemente validação de integridade.
+
+Considere uma futura funcionalidade de restauração.
+
+Não permita que o programa destrua arquivos originais quando não tiver certeza de que a cópia armazenada está íntegra.
+
+# 8. INTERFACE GRÁFICA
+
+Arquivo:
+
+src/gui_win32.cpp
+
+A interface já utiliza PostMessage para comunicação entre workers e thread principal.
+
+Preserve essa abordagem.
+
+Corrija:
+
+- Tratamento de exceções em threads.
+- Falhas na criação de threads.
+- Encerramento.
+- Estados dos botões.
+- Atualização de status.
+- Vazamentos de memória.
+- Mensagens pendentes.
+- Exibição da versão.
+
+Nenhuma thread pode terminar com exceção não tratada.
+
+O usuário deve conseguir compreender:
+
+- O que está sendo analisado.
+- O que foi detectado.
+- O que foi ignorado.
+- O que falhou.
+- O que foi colocado em quarentena.
+- Se o monitoramento está ativo.
+
+# 9. CLI
+
+Arquivo:
+
+src/main.cpp
+
+Revisar:
+
+- Argumentos.
+- Tratamento de exceções.
+- Códigos de saída.
+- JSONL.
+- Codificação UTF-8.
+- Caminhos Unicode.
+- Relatórios.
+- Mensagens de erro.
+- Versão exibida.
+
+Evite misturar versões diferentes entre CLI, GUI e CMake.
+
+# 10. TESTES
+
+Arquivos:
+
+tests/core_tests.cpp  
+tests/watcher_tests.cpp
+
+Criar testes reais para:
+
+## Core
+
+- SHA-256.
+- Banco de hashes.
+- Hash inválido.
+- Detecção confirmada.
+- PE válido.
+- PE truncado.
+- PE malformado.
+- PE32.
+- PE32+.
+- Diretório de imports inválido.
+- Offsets inválidos.
+- Overflow.
+- Entropia.
+- Caminhos Unicode.
+
+## Watcher
+
+- Varredura inicial.
+- Arquivo novo.
+- Arquivo modificado.
+- Arquivo renomeado.
+- Eventos duplicados.
+- Arquivo bloqueado.
+- Arquivo incompleto.
+- Encerramento.
+- Cancelamento.
+- Diretório de quarentena excluído.
+
+## Quarentena
+
+- Movimentação.
+- Integridade.
+- Hash incorreto.
+- Falha de metadados.
+- Arquivo bloqueado.
+- Diretório inválido.
+- Reparse point.
+- Recuperação em caso de falha.
+
+Não escreva testes que dependam de resultados artificiais.
+
+Use diretórios temporários únicos.
+
+Verifique erros de criação e escrita de arquivos.
+
+Garanta limpeza dos diretórios temporários.
+
+# 11. BUILD E COMPILAÇÃO
+
+Utilize CMake e Visual Studio.
+
+Configuração Release x64.
+
+Comandos de referência:
+
+cmake -S . -B build -A x64
+
+cmake --build build --config Release
+
+ctest --test-dir build -C Release --output-on-failure
+
+Importante:
+
+O projeto utiliza gerador multi-config do Visual Studio.
+
+Portanto, sempre informe -C Release ao executar CTest.
+
+Não considere uma configuração sem testes como uma validação concluída.
+
+Execute todos os testes.
+
+Repita os testes do watcher para detectar falhas intermitentes.
+
+Verifique os warnings.
+
+Não desative testes para obter aprovação.
+
+# 12. VERSÃO E DOCUMENTAÇÃO
+
+Atualizar de forma consistente:
+
+- CMakeLists.txt.
+- GUI.
+- CLI.
+- README.
+- CHANGELOG.
+- Documentação.
+- Informações de versão.
+
+Versão oficial: 0.4.0.
+
+O CHANGELOG precisa explicar o que realmente mudou.
+
+Não anunciar recursos que ainda não existem.
+
+Documentar claramente que o monitoramento atual é User Mode e não bloqueia a execução de malware.
+
+# 13. SEGURANÇA GERAL
+
+Considere:
+
+- ASLR.
+- DEP.
+- CFG.
+- SDL.
+- Tratamento seguro de strings.
+- Validação de entrada.
+- Permissões.
+- Integridade de arquivos.
+- Logs.
+- Exceções.
+- Recursos Win32.
+- Arquivos malformados.
+- Ataques por reparse points.
+- TOCTOU.
+
+Utilize as proteções de compilação disponíveis e compatíveis.
+
+Não introduza dependências desnecessárias.
+
+Não baixe bibliotecas desconhecidas sem necessidade.
+
+# 14. ORGANIZAÇÃO DO TRABALHO
+
+Trabalhe por etapas.
+
+ETAPA 1 — Auditoria
+
+Examine o projeto inteiro e apresente os problemas encontrados.
+
+ETAPA 2 — Backup
+
+Crie uma cópia de segurança antes das alterações.
+
+ETAPA 3 — Correções críticas
+
+Prioridade:
+
+1. Watcher.
+2. Quarentena.
+3. Segurança de memória.
+4. Tratamento de exceções.
+5. Concorrência da GUI.
+
+ETAPA 4 — Testes
+
+Implemente e execute os testes.
+
+ETAPA 5 — Melhorias
+
+Aprimore CLI, GUI, documentação e consistência.
+
+ETAPA 6 — Compilação
+
+Compile em Release x64.
+
+ETAPA 7 — Validação
+
+Execute todos os testes e investigue qualquer falha.
+
+ETAPA 8 — Entrega
+
+Prepare o projeto completo.
+
+# 15. ENTREGÁVEIS
+
+Quero receber:
+
+1. Código-fonte completo AEGIS AV 0.4.0.
+2. Projeto CMake funcional.
+3. Executáveis Release.
+4. Interface gráfica.
+5. CLI.
+6. Testes atualizados.
+7. README.
+8. CHANGELOG.
+9. Configurações e regras.
+10. ZIP final.
+
+Nome desejado:
+
+AEGIS-AV-0.4.0.zip
+
+Também gere um relatório contendo:
+
+- Problemas encontrados.
+- Correções implementadas.
+- Arquivos modificados.
+- Funcionalidades adicionadas.
+- Testes executados.
+- Resultados.
+- Warnings.
+- Limitações conhecidas.
+- Recursos que continuam planejados.
+
+# 16. REGRAS ABSOLUTAS
+
+NÃO:
+
+- Desative testes para obter aprovação.
+- Ignore erros.
+- Esconda warnings.
+- Simule funcionalidades inexistentes.
+- Afirme que o programa é totalmente seguro.
+- Implemente drivers de kernel nesta versão.
+- Faça alterações destrutivas sem backup.
+- Reescreva tudo sem necessidade.
+- Entregue código que não foi compilado como se estivesse validado.
+- Declare sucesso sem executar os testes.
+
+SIM:
+
+- Investigue.
+- Corrija.
+- Implemente.
+- Compile.
+- Teste.
+- Documente.
+- Valide.
+- Prepare a entrega.
+
+# 17. CRITÉRIO FINAL DE APROVAÇÃO
+
+O AEGIS AV 0.4.0 só poderá ser considerado concluído quando:
+
+- Compilar em Release x64.
+- Todos os testes aplicáveis passarem.
+- O watcher detectar arquivos novos de maneira confiável.
+- A quarentena preservar a integridade dos arquivos.
+- A GUI encerrar corretamente.
+- A CLI funcionar.
+- Os relatórios forem válidos.
+- A documentação corresponder ao código.
+- Não houver bugs críticos conhecidos sem documentação.
+
+Se alguma funcionalidade não puder ser concluída, informe claramente.
+
+Não declare aprovação parcial como aprovação total.
+
+# MENSAGEM FINAL
+
+Você está trabalhando em um projeto real de antivírus que já passou por várias versões e enfrentou problemas de monitoramento, concorrência e estabilidade.
+
+O usuário está cansado de receber instruções manuais e de ficar executando testes repetidamente.
+
+Portanto, assuma a responsabilidade técnica pela execução do trabalho.
+
+Não fique solicitando que o usuário copie arquivos para o chat.
+
+Trabalhe diretamente no projeto.
+
+Não pare na primeira dificuldade.
+
+Investigue os problemas, implemente correções e valide os resultados.
+
+A prioridade é entregar um AEGIS AV 0.4.0 funcional, consistente, documentado e honestamente testado.

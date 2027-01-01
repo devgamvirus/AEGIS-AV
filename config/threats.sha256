@@ -1,0 +1,4 @@
+# AEGIS AV local SHA-256 database
+# Format: <64-hex-character-sha256><TAB><label>
+# One entry per line. Lines beginning with # are ignored.
+# Keep this file empty until verified indicators are imported from a trusted feed.

@@ -1,0 +1,39 @@
+AEGIS AV 0.5.0 — entrega concluída
+
+Pacote: `C:\Users\cinti\AEGIS-AV-0.5.0.zip` (47 arquivos, 854.510 bytes, `testzip()` OK, binários conferidos por SHA-256 contra `build\Release`).
+Projeto: `C:\Users\cinti\AEGIS-AV` · Backup 0.4.0 intacto em `C:\Users\cinti\AEGIS-AV-backup-0.4.0`.
+Relatório completo: `docs\RELATORIO-0.5.0.md` (README e CHANGELOG também atualizados).
+
+### O que entrou em 0.5.0
+
+- **Cofre de quarentena criptografado (v2)**: AES-256-CBC (PKCS#7, IV aleatório de 16 bytes por item, streaming em blocos de 64 KB) + HMAC-SHA256 encrypt-then-MAC, magic `AEGISQ2\n`. Chave mestra de 32 bytes em `<cofre>\.aegis_vault_key`, protegida por DPAPI `CurrentUser`. Sidecar schema 2 com `encryption`, timestamps, atributos e `metadata_mac` (HMAC do próprio sidecar). Restauração verifica HMAC do sidecar e do `.qtn` antes de decifrar/escrever, reaplica creation/last-write/last-access e atributos, e mantém rollback. Itens schema 1 antigos continuam restauráveis.
+- **Exclusões de caminho** (`config\exclusions.txt`, `--exclusions`, `--no-exclusions`): caminhos absolutos, sem curingas/relativos/raízes; BOM/comentários aceitos; malformado é erro duro (CLI 2). Arquivo excluído vira veredito `excluded` sem ser aberto; diretório excluído ignora a subárvore; watcher também ignora exclusões. JSONL ganhou `"excluded"` (24 campos).
+- **Varredura agendada**: `aegis.exe schedule install|status|remove` via `schtasks /XML` (tarefa por usuário, `InteractiveToken`, `LeastPrivilege`, diária, `IgnoreNew`, `StartWhenAvailable`, limite 4 h). XML temporário UTF-16 é apagado sempre.
+- **GUI**: botão **“Restaurar arquivo...”** com seletor de `.qtn`/`.qtn.json` rodando em worker thread; carrega exclusões padrão e mostra `Excluídos` no resumo.
+- **Versão 0.5.0** em CMake, header, CLI, GUI, docs; `config\exclusions.txt` incluído apenas com comentários (nenhuma regra ativa).
+
+### O que NÃO entrou (e por quê)
+
+Minifilter/bloqueio pré-execução, proteção de processos/memória/rede, callbacks de kernel, ELAM/PPL, ETW-Ti, eBPF, sandbox, rollback, serviço privilegiado + Security Center, reputação em nuvem e auto-update exigem administrador, WDK/driver assinado, certificado ou backend externo — nada disso existe neste ambiente e nada foi simulado. Também ficaram fora: libyara embutido (YARA continua CLI externo opcional), preservação de ACL/ADS, lista/browser de quarentena na GUI, rotação/recuperação da chave do cofre, curingas/variáveis em exclusões e agendamento pela GUI. `config\threats.sha256` continua sem indicadores.
+
+### Verificação real executada
+
+- **Build clean Release x64**: 0 erros, 0 warnings; 5 binários PE32+ x64 com `DllCharacteristics=0xC160` (ASLR/DEP/CFG); `version` → `AEGIS AV 0.5.0`.
+- **CTest 3/3**:
+  - `aegis_tests`: 203 checks (211 com `AEGIS_TEST_YARA_BIN` apontando para YARA real).
+  - `aegis_watcher_tests`: 11 cenários (inclui exclusões no monitor); **20/20** execuções repetidas.
+  - `aegis_quarantine_tests`: 198 checks em 17 cenários (inclui IV único, 0 bytes, arquivo grande multi-chunk, adulteração de magic/ciphertext/tag, chave ausente, HMAC do sidecar, schema 1 legado, timestamps/atributos); **10/10** repetições.
+  - Nenhum diretório temporário residual.
+- **CLI ponta a ponta**: varredura com banco + exclusões + quarentena → exit 10, ciphertext sem o marcador em claro, sidecar schema 2 validado por `json.loads` (Python 3.14), restauração exit 0 com conteúdo exato; alvo excluído → exit 0 com `Summary excluded=1` e `"excluded":true`; `--no-exclusions` volta a detectar; banco ausente/JSON inválido → 2; linha inválida → 64.
+- **YARA real (só na verificação)**: `yara64.exe` 4.6.0 oficial baixado para `%TEMP%`, regra EICAR → `[yara_match]`, quarentena, restauração pelo sidecar exata; amostra adulterada → exit 2, destino não criado, cofre mantido. O YARA baixado foi removido e não acompanha o pacote.
+- **Agendamento real**: `schedule install` (exit 0) → `status` (exit 0) → `schtasks /Run` gerou o relatório JSONL de verdade → `remove` (exit 0) → `status` (exit 2). Tarefa de teste removida; nenhum XML residual.
+- **GUI (fumaça)**: abriu com título `AEGIS AV 0.5.0 — Segurança do Windows`, continha o botão `Restaurar arquivo...` e demais controles; fechou com exit 0.
+
+### Limitações que ficam documentadas
+
+Monitor continua reativo (não bloqueia execução). A chave DPAPI protege o cofre em repouso contra outros usuários/cópias offline, mas não contra malware rodando na mesma conta; perder `.aegis_vault_key` torna itens antigos irrestauráveis. ACL/ADS não são preservados (timestamps/atributos só em schema 2). A tarefa agendada roda apenas com o usuário logado e depende do `aegis.exe` permanecer no mesmo caminho. Exclusões são configuração sensível. Sem indicadores e sem YARA externo, não há detecção confirmada.
+
+### Próximo passo sugerido
+
+Continuar só no que é honestamente alcançável sem kernel/administrador: lista de quarentena na GUI, preservação de ACL/ADS, modo de varredura rápida, rotação/backup da chave do cofre e gerenciamento de exclusões/agendamento pela GUI. Bloqueio pré-execução e proteção em tempo real reais exigiriam driver assinado, WDK, privilégio de administrador e VM de teste — fora do que esta máquina permite.
+

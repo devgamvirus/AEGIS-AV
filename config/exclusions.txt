@@ -1,0 +1,13 @@
+# AEGIS AV path exclusions
+# Format: ONE absolute file or directory path per line.
+#   - Lines starting with # are ignored; blank lines are ignored.
+#   - A UTF-8 BOM at the start of the file is ignored.
+#   - Wildcards (* and ?), relative paths and drive/UNC roots are REJECTED.
+#   - Matching is case-insensitive; an excluded directory excludes its whole subtree.
+#   - Excluded files are not opened or hashed; a scan reports them with verdict "excluded".
+# This file is security-sensitive configuration: anyone who can edit it can hide
+# files from scans. Keep it empty (comments only) unless you really need exclusions.
+#
+# Example (uncomment and edit to your environment):
+# C:\Users\Public\Downloads\TrustedInstallerCache
+# C:\Projects\build
